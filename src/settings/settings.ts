@@ -337,16 +337,16 @@ export const getSettings = (): MergedSettings => mergedSettings ??= buildMergedS
 let globalSettings: EmbededSettings & ReqSettings;
 let warpAccounts: WarpAccount[] = [
     {
-        privateKey: 'REDACTED',
+        privateKey: '',
         publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=',
-        warpIPv6: '2606:4700:110:8fd2:11f3:8e67:11d4:3704/128',
-        reserved: 'REDACTED'
+        warpIPv6: '',
+        reserved: ''
     },
     {
-        privateKey: 'REDACTED',
+        privateKey: '',
         publicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=',
-        warpIPv6: '2606:4700:110:859d:1029:4dfa:bf63:ff08/128',
-        reserved: 'REDACTED'
+        warpIPv6: '',
+        reserved: ''
     }
 ];
 
