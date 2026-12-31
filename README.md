@@ -86,6 +86,9 @@ Most panels fly blind. Flash Panel turned Cloudflare's own per-request metadata 
 <summary><b>🛡️ Security — not an afterthought</b></summary>
 
 - 🔐 **Login rate-limiting** + constant-time credential comparison
+- 🔑 **Admin password hashed, never plaintext (v0.8.69)** — PBKDF2-SHA256 (100k iterations, per-password salt, native WebCrypto); legacy plaintext values migrate to a hash on first successful login
+- 🗄️ **Encrypted settings backup (v0.8.70)** — export is AES-256-GCM encrypted with a passphrase-derived key (PBKDF2-SHA256, 100k iterations); tampering or a wrong passphrase fails authentication, and legacy unencrypted backups still import
+- 🧪 **Bundle secret guard in CI + release** — every build is scanned before publish and fails if a non-empty embedded key ever sneaks into the bundle; `npm ci` runs isolated from deploy secrets
 - 🤖 **Telegram webhook secret validation** — forged updates rejected
 - 🔒 Login page / settings / subscriptions fully separated
 - ⚡ `workers.dev` route **auto-disabled** — scanner-proof by design (auto-guard re-checks every 30 minutes, alerts via Telegram)
