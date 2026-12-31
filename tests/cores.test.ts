@@ -261,6 +261,18 @@ describe('buildWarpOutbound', () => {
         expect((outbound.settings as any).reserved).toEqual([0, 0, 0]);
     });
 
+    it('v0.8.68 — reserved خالی (اکانت embedded بعد از f8791e4) دیگر کرش نمی‌کند؛ reserved خنثی [0,0,0]', async () => {
+        // اکانت‌های embedded بعد از f8791e4 فیلدهای حساس خالی دارند؛ تا قبل از fetch
+        // موفق اکانت‌ها، هر ساب warp سه هسته با TypeError ۵۰۰ می‌شد
+        // (base64ToDecimal('') → atob('') → ''.match(/.{2}/g) → null → .map).
+        // قرارداد v0.8.23: سرویس با اکانت ناقص هرگز ۵۰۰ نمی‌دهد — مقدار خنثی
+        // همان fallbackِ «warpReservedBytes خاموش» است: پروفایل مرده ولی ساختار سالم.
+        await applyKvOverrides({ warpReservedBytes: true });
+        const embeddedLike = { ...WARP_ACCOUNT, privateKey: '', warpIPv6: '', reserved: '' };
+        const outbound = buildWarpOutbound(embeddedLike, 'engage.cloudflareclient.com:2408', false, false, false);
+        expect((outbound.settings as any).reserved).toEqual([0, 0, 0]);
+    });
+
     it('warp pro + knocker — نویزه‌های amnezia اعمال می‌شود', async () => {
         const outbound = buildWarpOutbound(WARP_ACCOUNT, 'engage.cloudflareclient.com:2408', false, true, true);
         const wg = outbound.settings as any;
