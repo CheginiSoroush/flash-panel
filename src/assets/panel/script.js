@@ -647,13 +647,38 @@ async function resetSettings(btn) {
     }
 }
 
+// v0.8.70 — پسورد بکاپ: فایل خروجی AES-256-GCM رمزنگاری می‌شود؛ بدون passphrase
+// قابل بازگشایی نیست. prompt دوم برای جلوگیری از typo (پسورد گم‌شده = فایل بی‌استفاده)
+async function promptBackupPassphrase() {
+    const pass = window.prompt(
+        'Backup passphrase (min 8 chars) — the exported file is AES-256-GCM encrypted and cannot be opened without it:'
+    );
+    if (pass === null) return null;
+    if (pass.length < 8) {
+        notify('error', 'Settings backup', ['Passphrase must be at least 8 characters.']);
+        return null;
+    }
+    const repeat = window.prompt('Repeat the passphrase to confirm — a lost passphrase means an unreadable backup:');
+    if (repeat === null || repeat !== pass) {
+        notify('error', 'Settings backup', ['Passphrases do not match — export cancelled.']);
+        return null;
+    }
+    return pass;
+}
+
 async function exportSettingsBackup(btn) {
     const icons = startWaiting(btn, '', '', false);
 
     try {
+        const passphrase = await promptBackupPassphrase();
+        if (!passphrase) return;
+
+        // passphrase در body می‌رود نه URL (لاگ/کش URL آلوده نشود)
         const res = await fetch('./panel/settings/export', {
-            method: 'GET',
-            credentials: 'include'
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ passphrase })
         });
 
         if (!res.ok) {
@@ -661,7 +686,8 @@ async function exportSettingsBackup(btn) {
                 window.location.href = './login';
                 return;
             }
-            throw new Error(`status ${res.status}`);
+            const { message } = await res.json().catch(() => ({ message: '' }));
+            throw new Error(`status ${res.status}${message ? ` - ${message}` : ''}`);
         }
 
         const disposition = res.headers.get('Content-Disposition') || '';
@@ -678,11 +704,14 @@ async function exportSettingsBackup(btn) {
         notify(
             'success',
             'Settings backup',
-            ['Backup downloaded.', 'It includes secrets (UUID, passwords, bot token) — keep the file safe.']
+            [
+                'Encrypted backup downloaded (AES-256-GCM).',
+                'It cannot be opened without your passphrase — keep both safe.'
+            ]
         );
     } catch (error) {
         console.error('Exporting settings error:', error);
-        notify('error', 'Settings backup', ['Download failed — please try again.']);
+        notify('error', 'Settings backup', [error.message || 'Download failed — please try again.']);
     } finally {
         stopWaiting(icons);
     }
@@ -701,13 +730,26 @@ async function importSettingsBackup(input) {
         return;
     }
 
+    // v0.8.70 — فایل رمزنگاری‌شده (envelope) یا legacy خام؛ فایل‌های قدیمی
+    // بدون passphrase همچنان import می‌شوند
+    const encrypted = backup?._meta?.kind === 'flash-panel-encrypted-backup';
+    let passphrase = '';
+    if (encrypted) {
+        passphrase = window.prompt('This backup file is encrypted. Enter its passphrase:') ?? '';
+        if (!passphrase) {
+            notify('error', 'Restore settings', ['Passphrase is required for an encrypted backup.']);
+            return;
+        }
+    }
+
     const meta = backup?._meta;
+    const dateLabel = meta?.exportedAt || meta?.encryptedAt;
     const confirm = await notify(
         'confirm',
         'Restore settings',
         [
             'Current settings, subscription users and Telegram bot will be overwritten with:',
-            `+ Exported at: ${meta?.exportedAt ? new Date(meta.exportedAt).toLocaleString() : 'unknown date'}`,
+            `+ ${encrypted ? 'Encrypted at' : 'Exported at'}: ${dateLabel ? new Date(dateLabel).toLocaleString() : 'unknown date'}`,
             `+ Panel version: ${meta?.version || 'unknown'}\n`,
             'Your login password and 2FA are NOT restored — they stay as-is.',
             'Are you sure?'
@@ -722,7 +764,7 @@ async function importSettingsBackup(input) {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(backup)
+            body: JSON.stringify(encrypted ? { ...backup, passphrase } : backup)
         });
 
         const { success, status, message, body } = await res.json();
