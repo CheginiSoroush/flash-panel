@@ -19,6 +19,13 @@ import {
     parseSettingsBackup,
     prepareImport
 } from '@api/settings-backup';
+import {
+    BackupCryptoError,
+    decryptBackup,
+    encryptBackup,
+    isEncryptedBackup,
+    MIN_PASSPHRASE_LENGTH
+} from '@api/backup-crypto';
 import { validateSettings } from '@validators';
 import { setTelegramBot } from '@api/telegram';
 import { buildQrPng } from './qrcode';
@@ -358,7 +365,10 @@ async function resetPanelSettings(request: Request, env: Env): Promise<Response>
 // ---------- پشتیبان‌گیری و بازیابی تنظیمات ----------
 
 async function exportSettingsBackup(request: Request, env: Env): Promise<Response> {
-    if (request.method !== 'GET') {
+    // v0.8.70 — export فقط با passphrase و رمزنگاری‌شده (AES-256-GCM):
+    // فایل بکاپ شامل vlUUID/trPass/توکن بات است و نباید خام روی دیسک بنشیند.
+    // POST چون passphrase در body می‌آید (نه در URL/کش).
+    if (request.method !== 'POST') {
         return respond(false, HttpStatus.METHOD_NOT_ALLOWED, 'Method not allowed.');
     }
 
@@ -368,6 +378,16 @@ async function exportSettingsBackup(request: Request, env: Env): Promise<Respons
     }
 
     try {
+        const body = await parseJsonBody(request);
+        const passphrase = body && typeof body.passphrase === 'string' ? body.passphrase : '';
+        if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+            return respond(
+                false,
+                HttpStatus.BAD_REQUEST,
+                `A passphrase of at least ${MIN_PASSPHRASE_LENGTH} characters is required to encrypt the backup.`
+            );
+        }
+
         const [{ settings, telegramBot }, users] = await Promise.all([
             getDataset(env),
             getSubUsers(env)
@@ -381,9 +401,10 @@ async function exportSettingsBackup(request: Request, env: Env): Promise<Respons
             version: VERSION
         });
 
-        const date = backup._meta.exportedAt.slice(0, 10);
+        const envelope = await encryptBackup(backup, passphrase, VERSION);
+        const date = envelope._meta.encryptedAt.slice(0, 10);
 
-        return new Response(JSON.stringify(backup, null, 2), {
+        return new Response(JSON.stringify(envelope, null, 2), {
             headers: {
                 'Content-Type': 'application/json',
                 'Content-Disposition': `attachment; filename="flash-panel-backup-${date}.json"`,
@@ -411,7 +432,28 @@ async function importSettingsBackup(request: Request, env: Env): Promise<Respons
     }
 
     try {
-        const parsed = parseSettingsBackup(await parseJsonBody(request));
+        // v0.8.70 — بکاپ رمزنگاری‌شده (envelope + passphrase) یا legacy خام؛
+        // فایل‌های قدیمی بدون تغییر import می‌شوند
+        const raw = await parseJsonBody(request);
+        let parsed;
+        if (isEncryptedBackup(raw)) {
+            const passphrase = raw && typeof (raw as Record<string, unknown>).passphrase === 'string'
+                ? (raw as Record<string, unknown>).passphrase as string
+                : '';
+            if (!passphrase) {
+                return respond(false, HttpStatus.BAD_REQUEST, 'Encrypted backup — passphrase required.');
+            }
+            try {
+                parsed = parseSettingsBackup(await decryptBackup(raw, passphrase));
+            } catch (error) {
+                if (error instanceof BackupCryptoError) {
+                    return respond(false, HttpStatus.BAD_REQUEST, error.message);
+                }
+                throw error;
+            }
+        } else {
+            parsed = parseSettingsBackup(raw);
+        }
         if (!parsed) {
             return respond(false, HttpStatus.BAD_REQUEST, 'Invalid backup file — expected a Flash Panel settings export.');
         }
