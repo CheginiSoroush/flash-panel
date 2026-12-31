@@ -8,8 +8,8 @@
 
 [![Release](https://img.shields.io/github/v/release/CheginiSoroush/flash-panel?style=for-the-badge&logo=github&label=Release&color=f59e0b)](https://github.com/CheginiSoroush/flash-panel/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/CheginiSoroush/flash-panel/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=34d399)](https://github.com/CheginiSoroush/flash-panel/actions)
-[![Tests](https://img.shields.io/badge/Tests-497%20passing-34d399?style=for-the-badge&logo=vitest&logoColor=white)](https://github.com/CheginiSoroush/flash-panel/actions)
-[![Bundle](https://img.shields.io/badge/Bundle-139%20KB%20gzip-f59e0b?style=for-the-badge&logo=esbuild&logoColor=white)](https://github.com/CheginiSoroush/flash-panel/blob/main/scripts/build.js)
+[![Tests](https://img.shields.io/badge/Tests-690%20passing-34d399?style=for-the-badge&logo=vitest&logoColor=white)](https://github.com/CheginiSoroush/flash-panel/actions)
+[![Bundle](https://img.shields.io/badge/Bundle-73%20KB%20gzip-f59e0b?style=for-the-badge&logo=esbuild&logoColor=white)](https://github.com/CheginiSoroush/flash-panel/blob/main/scripts/build.js)
 
 [![Platform](https://img.shields.io/badge/Platform-Cloudflare%20Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](#-چطور-یک-درخواست-جریان-مییابد)
 [![License](https://img.shields.io/github/license/CheginiSoroush/flash-panel?style=for-the-badge&label=License&color=e11d48)](LICENSE)
@@ -30,7 +30,7 @@
 
 | | | | |
 |:---:|:---:|:---:|:---:|
-| **۰ تومان** برای همیشه | **۰** سرور | **۴۷۰** تست واحد | **۱۳۹ کیلوبایت** gzip |
+| **۰ تومان** برای همیشه | **۰** سرور | **۶۹۰** تست واحد | **۷۳ کیلوبایت** gzip کد |
 | **۳** هسته‌ی کانفیگ | **۲۰۵** کانفیگ زنده | **۶/۶** لایه تست میدانی | **۱۰۰٪** بدون سرور |
 | **ETag** و ۳۰۴ آنی | **gzip** روی ساب‌ها | **۳ آینه‌ای** سلف‌آپدیت | **۲۴/۷** خودتیون |
 
@@ -132,7 +132,7 @@
 - 🖼️ **مموایز QR** — انکودر PNG کیوآر (حلقه‌ی RGBA + deflate) برای هر لینک یکتا فقط یک‌بار اجرا می‌شود؛ باز کردن دوباره‌ی مودال QR در پنل صفر CPU دارد. هدر کش مرورگر (`max-age=3600`) هم درخواست دوباره را کلاً منتفی می‌کند
 - 🔧 **بهداشت ریز** — `TextEncoder` سطح ماژول برای هش ETag، اسنپ‌شات هدرها همراه با کش به‌جای بازسازی per-request
 
-همه‌شان محدودِ حافظه هستند (LRU + سقف اندازه) و با تست واحد پوشش داده شده‌اند — **۴۷۰/۴۷۰ سبز در ۳۲ فایل**.
+همه‌شان محدودِ حافظه هستند (LRU + سقف اندازه) و با تست واحد پوشش داده شده‌اند — **۶۹۰/۶۹۰ سبز در ۷۳ فایل**.
 
 </details>
 
@@ -197,7 +197,7 @@ URL پنل معمولاً فیلتره. تلگرامت نه.
 <details>
 <summary><b>🧪 مهندسی — مثل نرم‌افزار واقعی</b></summary>
 
-- **۴۷۰ تست واحد** در ۳۲ فایل — پارسرهای پروتکل، اعتبارسنج‌های تنظیمات، مهاجرت KV، کاربران اشتراک، تلمتری، تیونرها، گاردها، تاب‌آوری تلگرام، هارنس‌های تنزل KV
+- **۶۹۰ تست واحد** در ۷۳ فایل — پارسرهای پروتکل، اعتبارسنج‌های تنظیمات، مهاجرت KV، کاربران اشتراک، تلمتری، تیونرها، گاردها، تاب‌آوری تلگرام، هارنس‌های تنزل KV
 - **CI روی هر push** — typecheck → تست → بیلد → **گیت حجم باندل** (gzip ≤ ۱۵۰ کیلوبایت، ~۴٫۵٪ سقف پلن رایگان Workers)
 - **Release خودکار** — tag → build → publish → آینه‌ی Pages
 - **آپدیت خودکار از پنل** — بدون downtime با موتور ۳ آینه‌ای
@@ -230,7 +230,7 @@ URL پنل معمولاً فیلتره. تلگرامت نه.
 | اجرا روی | **اکانت رایگان کلادفلر ورکرز** | VPS که اجاره، پچ و نگهبانی می‌خواهد |
 | هزینه‌ی ماهانه | **$0** — روزی ۱۰۰ هزار درخواست مجانی | $۳ تا ۱۵، هر ماه |
 | هسته‌ی پروتکل | **بازنویسی از صفر**، TypeScript سخت‌گیرانه | کد موروثی، پچ روی پچ |
-| تست خودکار | **۴۷۰ تست پاس**، گیت CI | معمولاً هیچ |
+| تست خودکار | **۶۹۰ تست پاس**، گیت CI | معمولاً هیچ |
 | سلف‌آپدیت زیر فیلترینگ | **۳ آینه + فالبک لبه** | یک URL گیت‌هاب |
 | مرگ سقف KV | **تنزل و خودترمیمی** | کرش یا پنهان‌کاری |
 | تلمتری و خودتیونی | **حلقه‌بسته، به تفکیک ASN** | هیچ — کورپرواز |
