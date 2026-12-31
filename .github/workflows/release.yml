@@ -17,11 +17,17 @@ jobs:
         with:
           node-version: 22
 
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci --legacy-peer-deps --ignore-scripts
 
       - run: npm run check
       - run: npm run test
       - run: npm run build
+
+      # Bundle secret guard — release publishes dist/worker.js to GitHub
+      # Releases + the site/download/ mirror; refuse to publish embedded WARP keys
+      # (PR #1 follow-up)
+      - name: Bundle secret guard
+        run: node scripts/check-bundle-secrets.mjs dist/worker.js
 
       # نسخه‌ی صفحه‌ی لندینگ هیچ‌وقت کهنه نماند: در هر ریلیز، v0.x.y های
       # index.html و version.json با نسخه‌ی همین تگ جایگزین می‌شوند.
