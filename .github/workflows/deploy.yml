@@ -37,6 +37,14 @@ jobs:
         with:
           node-version: 22
 
+      # نصب وابستگی‌ها در استپ جدا و بدون سکرت: قبلاً npm ci داخل
+      # استپ Deploy اجرا می‌شد و چهار سکرت Cloudflare در env همان استپ بود؛
+      # یعنی هر postinstall پکیج third-party می‌توانست اعتبارنامه‌ی دیپلوی را
+      # بخواند. اسکریپت‌های install دیگر اجرا نمی‌شوند و سکرت‌ها فقط به استپی
+      # می‌رسند که واقعاً به آن‌ها نیاز دارد.
+      - name: Install dependencies (no secrets, no install scripts)
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

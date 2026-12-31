@@ -26,8 +26,13 @@ cd "$(dirname "$0")/.."
 
 export CF_DOMAIN_VERIFY="https://v1.imsoroush.top"
 
-echo "▸ [1/6] install + check + build"
-npm ci --legacy-peer-deps
+echo "▸ [1/6] check + build (install handled by the workflow's secretless step)"
+# npm ci از اینجا رفت: در CI نصب در استپ جدا و بدون سکرت انجام می‌شود
+# (--ignore-scripts) تا اسکریپت‌های نصب third-party به اعتبارنامه‌های دیپلوی
+# دسترسی نداشته باشند. این fallback فقط برای اجرای محلی است.
+if [ ! -d node_modules ]; then
+    npm ci --legacy-peer-deps --ignore-scripts
+fi
 npm run check
 npm run build
 

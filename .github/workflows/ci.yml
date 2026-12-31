@@ -18,13 +18,22 @@ jobs:
         with:
           node-version: 22
 
-      - run: npm ci --legacy-peer-deps
+      # --ignore-scripts: install scripts of third-party packages must never run
+      # in CI — the only runtime dep is qrcode-generator (pure JS) and the build
+      # chain (esbuild/terser/tsc) works without them (verified on Node 22/24).
+      - run: npm ci --legacy-peer-deps --ignore-scripts
 
       - run: npm run check
 
       - run: npm run test
 
       - run: npm run build
+
+      # Bundle secret guard — a stale or hand-edited bundle that embeds a
+      # non-empty WARP privateKey fails the build instead of shipping keys
+      # (PR #1 follow-up; default check targets per scripts/check-bundle-secrets.mjs)
+      - name: Bundle secret guard
+        run: node scripts/check-bundle-secrets.mjs dist/worker.js site/download/worker.js
 
       # ---------- benchmark باندل — روی هر build ----------
       # build-info.json توسط scripts/build.js تولید می‌شود (version/gzipKb/rawKb/limits)
@@ -74,7 +83,7 @@ jobs:
         with:
           node-version: 22
 
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci --legacy-peer-deps --ignore-scripts
 
       - name: Full pipeline
         run: |
