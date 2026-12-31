@@ -2,6 +2,7 @@ import { HttpStatus, respond } from '@common';
 import { signJwt, verifyJwt } from './jwt';
 import { getGlobals } from '@settings';
 import { verifyTotp } from './totp';
+import { hashPassword, verifyPassword, isPasswordHash } from './password';
 
 // ---------- کش‌های سطح isolate ----------
 
@@ -134,15 +135,7 @@ async function recordFailedLogin(ip: string, env: Env): Promise<void> {
 }
 
 // ---------- مقایسه constant-time ----------
-
-function constantTimeEqual(a: string, b: string): boolean {
-    if (a.length !== b.length) return false;
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) {
-        diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    }
-    return diff === 0;
-}
+// (پیاده‌سازی به ./constant-time منتقل شد — password.ts هم همان را استفاده می‌کند)
 
 export function logout(): Response {
     return respond(true, HttpStatus.OK, 'Successfully logged out!', null, {
@@ -183,9 +176,26 @@ export async function generateJWTToken(request: Request, env: Env): Promise<Resp
     }
 
     // بدون پسورد ست‌شده نمی‌شه لاگین کرد (رفتار قبلی حفظ شده)
-    if (!savedPass || username !== accEmail || !constantTimeEqual(password, savedPass)) {
+    // v0.8.69 — وریفای از مسیر هش PBKDF2؛ مقدار legacy (متن ساده) هم هنوز
+    // پذیرفته می‌شود تا دیپلوی‌های قدیمی بی‌دردسر مهاجرت کنند
+    if (!savedPass || username !== accEmail || !(await verifyPassword(password, savedPass))) {
         await recordFailedLogin(clientIP, env);
         return respond(false, HttpStatus.UNAUTHORIZED, 'Wrong Credentials.');
+    }
+
+    // v0.8.69 — مهاجرت شفاف (accept-and-rehash): پسورد درست تأیید شد و هنوز
+    // متن ساده است → همین حالا هش شود. مهاجرت فرصت‌طلبانه است: شکست نوشتن
+    // (قطعی گذرای KV) لاگین را خراب نمی‌کند — دفعه‌ی بعد دوباره تلاش می‌شود.
+    if (!isPasswordHash(savedPass)) {
+        try {
+            const hashed = await hashPassword(password);
+            await env.kv.put('pwd', hashed);
+            // قرارداد کش — همان resetPassword: کش بلافاصله مقدار تازه را می‌بیند
+            cachedPwd = hashed;
+            pwdLoadedAt = Date.now();
+        } catch {
+            // بدون آلودگی مسیر لاگین — migration در لاگین بعدی تکرار می‌شود
+        }
     }
 
     // ---------- ورود دومرحله‌ای TOTP (بعد از تأیید پسورد) ----------
@@ -354,14 +364,18 @@ export async function resetPassword(request: Request, env: Env): Promise<Respons
         return respond(false, HttpStatus.BAD_REQUEST, 'Missing password.');
     }
 
-    if (newPassword === oldPwd) {
+    // v0.8.69 — «پسورد جدید = قدیمی» از مسیر وریفای (oldPwd ممکن است هش یا
+    // legacy plaintext باشد؛ هر دو پوشش داده می‌شوند)
+    if (oldPwd && (await verifyPassword(newPassword, oldPwd))) {
         return respond(false, HttpStatus.BAD_REQUEST, 'Please enter a new Password.');
     }
 
-    await env.kv.put('pwd', newPassword);
+    // v0.8.69 — پسورد از این به بعد همیشه هش‌شده ذخیره می‌شود (PBKDF2-SHA256)
+    const newPasswordHash = await hashPassword(newPassword);
+    await env.kv.put('pwd', newPasswordHash);
 
     // کش pwd فوری به‌روز بشه (بقیه isolate ها حداکثر ۵ ثانیه بعد)
-    cachedPwd = newPassword;
+    cachedPwd = newPasswordHash;
     pwdLoadedAt = Date.now();
 
     // v0.8.27 — چرخش secretKey: تمام JWTهای امضاشده با کلید قبلی بلافاصله
