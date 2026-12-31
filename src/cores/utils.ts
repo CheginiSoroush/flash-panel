@@ -361,6 +361,15 @@ export function generateWsPath(protocol: string): string {
 }
 
 export function base64ToDecimal(base64: string): number[] {
+    // v0.8.68 — رشته‌ی خالی دیگر کرش نمی‌کند: atob('') رشته‌ی خالی می‌دهد و
+    // ''.match(/.{2}/g) همان null است؛ یعنی هر ساب‌های warp سه هسته روی
+    // اکانت‌های embedded (بعد از خالی‌شدن reserved در f8791e4 و تا قبل از
+    // fetch موفق اکانت‌ها) با TypeError ۵۰۰ می‌شدند. مقدار خنثی [0,0,0] همان
+    // fallbackِ «warpReservedBytes خاموش» است — پروفایل مرده ولی ساختار سالم،
+    // به‌جای crash (همان قرارداد fail-safe v0.8.23: سرویس با اکانت ناقص هرگز
+    // ۵۰۰ نمی‌دهد).
+    if (!base64) return [0, 0, 0];
+
     const binaryString = atob(base64);
     const hexString = Array
         .from(binaryString)
